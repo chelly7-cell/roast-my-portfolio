@@ -5,7 +5,7 @@ import { isIP } from "node:net";
 import * as ipaddr from "ipaddr.js";
 import { Agent, fetch } from "undici";
 import { load } from "cheerio";
-
+import { supabase } from "../../lib/supabase/server";
 
 const MAX_HTML_SIZE = 1_000_000;
 const MAX_REDIRECTS = 3;
@@ -407,6 +407,7 @@ function analyzeHtml(html: string, websiteUrl: string) {
   };
 }
 
+
 export async function POST(request: NextRequest) {
   try {
     const body: unknown = await request.json();
@@ -450,10 +451,51 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Analyze the portfolio using the existing analyzer.
     const { html, finalUrl } = await fetchPortfolio(parsed.toString());
     const result = analyzeHtml(html, finalUrl);
 
-    return NextResponse.json(result);
+    // Automatically save the successful analysis.
+    const { data, error } = await supabase
+      .from("reports")
+      .insert({
+        website_url: result.website.url,
+        score: result.score,
+        result,
+        schema_version: 1,
+      })
+      .select("id")
+      .single();
+
+    // Never lose a successful analysis if saving fails.
+    if (error || !data) {
+      console.error("Failed to save portfolio report:", error);
+
+      return NextResponse.json({
+        ...result,
+        report: {
+          saved: false,
+          id: null,
+          url: null,
+        },
+        warning:
+          "Your analysis was successful, but we couldn't save your report. Please try again later.",
+      });
+    }
+
+    const reportUrl = new URL(
+      `/report/${data.id}`,
+      request.nextUrl.origin
+    ).toString();
+
+    return NextResponse.json({
+      ...result,
+      report: {
+        saved: true,
+        id: data.id,
+        url: reportUrl,
+      },
+    });
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Something went wrong.";
