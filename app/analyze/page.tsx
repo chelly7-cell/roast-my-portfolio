@@ -1,9 +1,10 @@
 
 "use client";
-
+import { generateReportPdf } from "../lib/generate-report-pdf";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
+  Download,
   ArrowRight,
   ArrowUpRight,
   Check,
@@ -635,24 +636,37 @@ export default function AnalyzePage() {
             </section>
 
             <div className="flex flex-col items-center justify-between gap-4 border-t border-white/[0.07] pt-8 sm:flex-row">
-              <p className="text-sm text-gray-500">
-                Ready to improve your portfolio?
-              </p>
-              <button
-                onClick={() => {
-                  setResult(null);
-                  setError("");
-                  setUrl("");
-                  window.history.replaceState({}, "", "/analyze");
-                  window.scrollTo({ top: 0, behavior: "smooth" });
-                }}
-                className="flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-black transition hover:bg-gray-200"
-              >
-                <Search size={16} />
-                Analyze another website
-                <ArrowRight size={16} />
-              </button>
-            </div>
+  <p className="text-sm text-gray-500">
+    Ready to improve your portfolio?
+  </p>
+
+  <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+    <button
+      type="button"
+      onClick={() => generateReportPdf(result)}
+      className="flex items-center justify-center gap-2 rounded-xl border border-violet-500/30 bg-violet-500/10 px-5 py-3 text-sm font-semibold text-violet-300 transition hover:border-violet-400/50 hover:bg-violet-500/20"
+    >
+      <Download size={16} />
+      Download PDF
+    </button>
+
+    <button
+      onClick={() => {
+        setResult(null);
+        setError("");
+        setUrl("");
+        window.history.replaceState({}, "", "/analyze");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }}
+      className="flex items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-black transition hover:bg-gray-200"
+      type="button"
+    >
+      <Search size={16} />
+      Analyze another website
+      <ArrowRight size={16} />
+    </button>
+  </div>
+</div>
           </div>
         )}
 
