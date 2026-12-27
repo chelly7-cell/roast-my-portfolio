@@ -1,5 +1,6 @@
 
 "use client";
+
 import { generateReportPdf } from "../lib/generate-report-pdf";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -10,12 +11,14 @@ import {
   Check,
   CheckCircle2,
   CircleAlert,
+  Copy,
   ExternalLink,
   Flame,
   Globe2,
   LoaderCircle,
   RefreshCw,
   Search,
+  Share2,
   ShieldCheck,
   Sparkles,
   Target,
@@ -59,6 +62,11 @@ type AnalysisResult = {
   website: Website;
   analyzedAt: string;
   methodology: string;
+  report?: {
+    saved: boolean;
+    id: string | null;
+    url: string | null;
+  };
 };
 
 function getScoreLabel(score: number) {
@@ -90,12 +98,14 @@ export default function AnalyzePage() {
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [copied, setCopied] = useState(false);
   const hasStarted = useRef(false);
 
   const analyzeWebsite = useCallback(async (targetUrl: string) => {
     setLoading(true);
     setError("");
     setResult(null);
+    setCopied(false);
     setUrl(targetUrl);
 
     try {
@@ -141,6 +151,47 @@ export default function AnalyzePage() {
       analyzeWebsite(initialUrl);
     }
   }, [analyzeWebsite]);
+
+  async function copyReportLink() {
+    const reportUrl = result?.report?.url;
+
+    if (!reportUrl) return;
+
+    try {
+      await navigator.clipboard.writeText(reportUrl);
+      setCopied(true);
+
+      window.setTimeout(() => {
+        setCopied(false);
+      }, 2000);
+    } catch {
+      setError("Unable to copy the report link. Please try again.");
+    }
+  }
+
+  async function shareReport() {
+    const reportUrl = result?.report?.url;
+
+    if (!reportUrl || !result) return;
+
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: "Portfolio Analysis Report",
+          text: `Check out this portfolio analysis. Score: ${result.score}/100`,
+          url: reportUrl,
+        });
+
+        return;
+      } catch (error) {
+        if (error instanceof Error && error.name === "AbortError") {
+          return;
+        }
+      }
+    }
+
+    await copyReportLink();
+  }
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -481,9 +532,7 @@ export default function AnalyzePage() {
                   </div>
                   <div>
                     <h2 className="font-bold">What's working</h2>
-                    <p className="text-xs text-gray-500">
-                      Passed checks
-                    </p>
+                    <p className="text-xs text-gray-500">Passed checks</p>
                   </div>
                   <span className="ml-auto rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-400">
                     {passedChecks.length}
@@ -636,37 +685,70 @@ export default function AnalyzePage() {
             </section>
 
             <div className="flex flex-col items-center justify-between gap-4 border-t border-white/[0.07] pt-8 sm:flex-row">
-  <p className="text-sm text-gray-500">
-    Ready to improve your portfolio?
-  </p>
+              <p className="text-sm text-gray-500">
+                Ready to improve your portfolio?
+              </p>
 
-  <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-    <button
-      type="button"
-      onClick={() => generateReportPdf(result)}
-      className="flex items-center justify-center gap-2 rounded-xl border border-violet-500/30 bg-violet-500/10 px-5 py-3 text-sm font-semibold text-violet-300 transition hover:border-violet-400/50 hover:bg-violet-500/20"
-    >
-      <Download size={16} />
-      Download PDF
-    </button>
+              <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap">
+                {result.report?.saved && result.report.url && (
+                  <>
+                    <a
+                      href={result.report.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-5 py-3 text-sm font-semibold text-emerald-300 transition hover:bg-emerald-500/20"
+                    >
+                      <ExternalLink size={16} />
+                      View saved report
+                    </a>
 
-    <button
-      onClick={() => {
-        setResult(null);
-        setError("");
-        setUrl("");
-        window.history.replaceState({}, "", "/analyze");
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      }}
-      className="flex items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-black transition hover:bg-gray-200"
-      type="button"
-    >
-      <Search size={16} />
-      Analyze another website
-      <ArrowRight size={16} />
-    </button>
-  </div>
-</div>
+                    <button
+                      type="button"
+                      onClick={copyReportLink}
+                      className="flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-5 py-3 text-sm font-semibold text-gray-200 transition hover:bg-white/[0.08]"
+                    >
+                      {copied ? <Check size={16} /> : <Copy size={16} />}
+                      {copied ? "Link copied" : "Copy report link"}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={shareReport}
+                      className="flex items-center justify-center gap-2 rounded-xl bg-violet-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-violet-500"
+                    >
+                      <Share2 size={16} />
+                      Share report
+                    </button>
+                  </>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => generateReportPdf(result)}
+                  className="flex items-center justify-center gap-2 rounded-xl border border-violet-500/30 bg-violet-500/10 px-5 py-3 text-sm font-semibold text-violet-300 transition hover:border-violet-400/50 hover:bg-violet-500/20"
+                >
+                  <Download size={16} />
+                  Download PDF
+                </button>
+
+                <button
+                  onClick={() => {
+                    setResult(null);
+                    setError("");
+                    setUrl("");
+                    setCopied(false);
+                    window.history.replaceState({}, "", "/analyze");
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  className="flex items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-black transition hover:bg-gray-200"
+                  type="button"
+                >
+                  <Search size={16} />
+                  Analyze another website
+                  <ArrowRight size={16} />
+                </button>
+              </div>
+            </div>
           </div>
         )}
 
